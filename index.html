@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SCHOOLVERSE — виртуальная 3D-экскурсия по школе</title>
-<meta name="description" content="Учебная 3D-модель школы: прогулка по этажам, карта, поиск кабинетов и маршруты.">
+<meta name="description" content="Учебная 3D-модель школы: полёт по этажам, карта, поиск кабинетов и маршруты.">
 <style>
 :root{
   --bg:#0E1014; --glass:rgba(18,20,25,.72); --glass2:rgba(30,33,40,.86); --line:rgba(255,255,255,.12); --line2:rgba(255,255,255,.22);
@@ -32,7 +32,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 #loader .err{max-width:560px;padding:16px 20px;border-radius:14px;background:#1B1F26;border:1px solid var(--line);font-size:15px;line-height:1.5}
 
 /* ---------- Главная ---------- */
-#landing{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;align-items:center;background:linear-gradient(90deg,rgba(8,10,14,.72) 0%,rgba(8,10,14,.35) 38%,rgba(8,10,14,0) 60%)}
+#landing{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;align-items:center;background:linear-gradient(90deg,rgba(9,14,34,.8) 0%,rgba(9,14,34,.5) 30%,rgba(9,14,34,0) 62%)}
 #landing .hero{pointer-events:auto;margin-left:clamp(20px,6vw,96px);max-width:min(600px,90vw)}
 #landing .eyebrow{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;padding:6px 12px;border:1px solid rgba(255,177,59,.4);border-radius:999px;background:rgba(255,177,59,.08)}
 #landing h1{font-family:var(--display);font-weight:900;font-size:clamp(44px,7.2vw,104px);line-height:.95;margin:0 0 16px;letter-spacing:.02em;text-shadow:0 6px 30px rgba(0,0,0,.5)}
@@ -60,6 +60,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 #topbar{position:absolute;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
 .ibtn{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:14px;font-weight:600;transition:background .15s}
 .ibtn:hover{background:var(--glass2)}
+.playing .ibtn.on{background-color:var(--accent);color:#1A1208}.ibtn.on svg{stroke:#1A1208}.ibtn.on kbd{color:#1A1208;border-color:rgba(26,18,8,.4)}
 .ibtn kbd{font-family:var(--sans);font-size:11px;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--muted)}
 .ibtn svg{width:18px;height:18px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #minimapWrap{position:absolute;left:18px;bottom:18px;border-radius:50%;overflow:hidden;box-shadow:var(--shadow);border:2px solid rgba(255,255,255,.18);width:196px;height:196px}
@@ -221,10 +222,11 @@ body.touch .ibtn kbd{display:none}
   <div class="hero">
     <div class="eyebrow">Виртуальная 3D-экскурсия</div>
     <h1>SCHOOL<span>VERSE</span></h1>
-    <p class="lead">Пройдите по коридорам, поднимитесь по лестницам, загляните в кабинеты и найдите дорогу к нужному классу.</p>
+    <p class="lead">Пролетите по коридорам, поднимитесь на верхние этажи, загляните в кабинеты и найдите дорогу к нужному классу.</p>
     <p class="school">МОАУ «Классическая гимназия № 2» г. Тынды</p>
     <div class="btns">
       <button class="btn primary" id="btnStart">Начать экскурсию</button>
+      <button class="btn" id="btnFly">Облёт школы</button>
       <button class="btn" id="btnMapL">Карта школы</button>
       <button class="btn" id="btnCatalog">Каталог 3D-деталей</button>
       <button class="btn soft" id="btnHelpL">Как управлять</button>
@@ -240,6 +242,7 @@ body.touch .ibtn kbd{display:none}
   <div id="topbar">
     <button class="ibtn" id="bSearch" aria-label="Поиск кабинета"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="lbl">Поиск</span></button>
     <button class="ibtn" id="bMap" aria-label="Карта"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lbl">Карта</span><kbd>M</kbd></button>
+    <button class="ibtn" id="flyBtn" aria-label="Облёт школы"><svg viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 3 3 7z"/><path d="M10 13.5L21 3"/></svg><span class="lbl">Облёт</span><kbd>P</kbd></button>
     <button class="ibtn" id="bInfo" aria-label="О помещении"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span class="lbl">Инфо</span><kbd>I</kbd></button>
     <button class="ibtn" id="bFull" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><kbd>F</kbd></button>
     <button class="ibtn" id="bMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="lbl">Меню</span><kbd>Esc</kbd></button>
@@ -310,7 +313,6 @@ body.touch .ibtn kbd{display:none}
   <div class="setrow"><span>Качество графики</span><div class="seg" id="segQuality"><button data-q="low">Низкое</button><button data-q="medium">Среднее</button><button data-q="high">Высокое</button></div></div>
   <div class="setrow"><span>Чувствительность мыши</span><input type="range" id="rSens" min="0.3" max="2.5" step="0.1"></div>
   <div class="setrow"><span>Громкость</span><input type="range" id="rVol" min="0" max="1" step="0.05"></div>
-  <div class="setrow"><span>Покачивание при ходьбе</span><input type="checkbox" id="cBob"></div>
   <div class="setrow"><span>Мини-карта</span><input type="checkbox" id="cMini"></div>
   <div class="setrow"><span>Показывать FPS</span><input type="checkbox" id="cFps"></div>
 </div></div>
@@ -319,8 +321,9 @@ body.touch .ibtn kbd{display:none}
   <button class="close" data-close aria-label="Закрыть">×</button>
   <h2>Как управлять</h2><p class="sub">Клавиши работают в любой раскладке.</p>
   <div class="keys">
-    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки</span><span>ходить</span>
-    <span><kbd>Shift</kbd></span><span>идти быстрее</span>
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки</span><span>лететь вперёд, назад и вбок</span>
+    <span><kbd>Shift</kbd></span><span>лететь быстрее</span>
+    <span><kbd>P</kbd></span><span>облёт школы: камера летит сама</span>
     <span>мышь</span><span>осматриваться (нажмите на экран, чтобы захватить курсор)</span>
     <span><kbd>E</kbd> или клик</span><span>открыть или закрыть дверь</span>
     <span><kbd>M</kbd></span><span>карта школы</span>
@@ -330,7 +333,7 @@ body.touch .ibtn kbd{display:none}
     <span><kbd>H</kbd></span><span>скрыть или показать интерфейс</span>
     <span><kbd>Esc</kbd></span><span>пауза и меню</span>
   </div>
-  <p class="sub" style="margin-top:16px">На телефоне: левый круг — ходьба, движение пальцем справа — поворот головы, кнопка «Дверь» открывает двери. По лестницам поднимаются пешком: подойдите к ступеням и идите вперёд.</p>
+  <p class="sub" style="margin-top:16px">На телефоне: левый круг — полёт, движение пальцем справа — поворот головы, кнопка «Дверь» открывает двери. На другой этаж ведут лестницы: летите вдоль ступеней.</p>
 </div></div>
 
 <div class="overlay" id="oPause" hidden><div class="panel" role="dialog" aria-label="Пауза">
