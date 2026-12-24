@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SCHOOLVERSE — виртуальная 3D-экскурсия по школе</title>
+<meta name="description" content="Учебная 3D-модель школы: полёт по этажам, карта, поиск кабинетов и маршруты.">
+<style>
+:root{
+  --bg:#0E1014; --glass:rgba(18,20,25,.72); --glass2:rgba(30,33,40,.86); --line:rgba(255,255,255,.12); --line2:rgba(255,255,255,.22);
+  --text:#F2F4F7; --muted:#A4ADB9; --accent:#FFB13B; --accent2:#FF8A3D; --danger:#FF5D5D;
+  --shadow:0 12px 40px rgba(0,0,0,.45); --radius:16px;
+  --sans:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; --display:'Segoe UI Black','Arial Black','Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line)}
+
+/* ---------- Загрузка ---------- */
+#loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at 50% 40%,#1E242E 0%,#0B0D11 70%);z-index:50;transition:opacity .7s}
+#loader .logo{font-family:var(--display);font-weight:900;font-size:clamp(38px,6.5vw,76px);letter-spacing:.06em;color:#fff}
+#loader .logo b{color:var(--accent);font-weight:900}
+#loader .bar{width:min(440px,80vw);height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+#loader .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .25s;box-shadow:0 0 16px var(--accent)}
+#loader .status{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);min-height:1.2em}
+#loader.fade{opacity:0;pointer-events:none}
+#loader .err{max-width:560px;padding:16px 20px;border-radius:14px;background:#1B1F26;border:1px solid var(--line);font-size:15px;line-height:1.5}
+
+/* ---------- Главная ---------- */
+#landing{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;align-items:center;background:linear-gradient(90deg,rgba(9,14,34,.8) 0%,rgba(9,14,34,.5) 30%,rgba(9,14,34,0) 62%)}
+#landing .hero{pointer-events:auto;margin-left:clamp(20px,6vw,96px);max-width:min(600px,90vw)}
+#landing .eyebrow{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;padding:6px 12px;border:1px solid rgba(255,177,59,.4);border-radius:999px;background:rgba(255,177,59,.08)}
+#landing h1{font-family:var(--display);font-weight:900;font-size:clamp(44px,7.2vw,104px);line-height:.95;margin:0 0 16px;letter-spacing:.02em;text-shadow:0 6px 30px rgba(0,0,0,.5)}
+#landing h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#landing .lead{font-size:clamp(17px,1.7vw,21px);line-height:1.45;margin:0 0 8px;color:#E6EAF0;max-width:520px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+#landing .school{color:var(--muted);margin:0 0 26px;font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--text);border-radius:12px;padding:13px 22px;font-size:15px;font-weight:600;transition:transform .15s,background .15s,box-shadow .15s;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn:hover{background:rgba(255,255,255,.14);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#1A1208;box-shadow:0 8px 28px rgba(255,138,61,.35)}
+.btn.primary:hover{box-shadow:0 10px 34px rgba(255,138,61,.5)}
+.btn.soft{background:rgba(255,255,255,.04)}
+.btn.small{padding:8px 14px;font-size:13px;border-radius:10px}
+#landing .facts{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0;padding:0;list-style:none}
+#landing .facts li{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:6px 12px;font-size:13px;color:#D5DAE1}
+#landing .note{margin:18px 0 0;font-size:13px;color:var(--muted);line-height:1.5;max-width:520px}
+#landing .drag{position:fixed;right:22px;bottom:20px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#C9D0D9;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;z-index:12;pointer-events:none}
+#hud > *{pointer-events:auto}
+#where{position:absolute;left:18px;top:18px;border-radius:14px;padding:10px 16px 11px;max-width:min(460px,60vw);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#where .fl{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+#where .rm{font-size:19px;font-weight:600;line-height:1.25;margin-top:2px}
+#topbar{position:absolute;right:18px;top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
+.ibtn{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:14px;font-weight:600;transition:background .15s}
+.ibtn:hover{background:var(--glass2)}
+.playing .ibtn.on{background-color:var(--accent);color:#1A1208}.ibtn.on svg{stroke:#1A1208}.ibtn.on kbd{color:#1A1208;border-color:rgba(26,18,8,.4)}
+.ibtn kbd{font-family:var(--sans);font-size:11px;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--muted)}
+.ibtn svg{width:18px;height:18px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#minimapWrap{position:absolute;left:18px;bottom:18px;border-radius:50%;overflow:hidden;box-shadow:var(--shadow);border:2px solid rgba(255,255,255,.18);width:196px;height:196px}
+#minimap{display:block;width:196px;height:196px;cursor:pointer}
+#minimapWrap .mmfl{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;background:rgba(0,0,0,.55);border-radius:6px;padding:2px 8px;color:var(--accent)}
+#crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1.5px rgba(0,0,0,.5);pointer-events:none!important}
+#hint{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;white-space:nowrap;pointer-events:none!important}
+#hint kbd{background:var(--accent);color:#1A1208;border-radius:5px;padding:1px 7px;margin-right:6px;font-family:var(--sans);font-weight:700}
+#routeBar{position:absolute;left:50%;top:18px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--glass);border:1px solid rgba(255,177,59,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:12px;padding:7px 7px 7px 16px;max-width:min(620px,90vw)}
+#routeBar .ri{font-size:14px;line-height:1.3}
+#routeBar .ri b{font-weight:700;color:var(--accent)}
+#routeBar button{border:1px solid var(--line2);background:rgba(255,255,255,.06);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
+/* поверх движущейся 3D-картинки размытие стоит дорого, поэтому плашки просто чуть плотнее */
+.playing #where,.playing .ibtn,.playing #hint,.playing #routeBar,.playing #toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:rgba(18,20,25,.84)}
+#toast{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:12px;padding:10px 18px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none!important;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#lookHint{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-size:14px;color:#E6EAF0;pointer-events:none!important}
+body.ui-hidden #hud > *:not(#crosshair):not(#hint){display:none}
+body.ui-hidden #mobile{opacity:.35}
+
+/* ---------- Панели ---------- */
+.overlay{position:fixed;inset:0;z-index:30;background:rgba(4,6,9,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
+.panel{background:rgba(20,23,29,.94);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.55);width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:24px 26px;position:relative}
+.panel.wide{width:min(1120px,100%)}
+.panel h2{font-weight:800;font-size:26px;margin:0 0 4px;letter-spacing:.01em}
+.panel .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.panel .close{position:absolute;right:14px;top:14px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:20px;line-height:1}
+.tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.tab{border:1px solid var(--line2);background:rgba(255,255,255,.04);border-radius:10px;padding:7px 14px;font-size:14px;font-weight:600}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#1A1208}
+.maplay{display:grid;grid-template-columns:1fr 290px;gap:16px}
+@media (max-width:820px){.maplay{grid-template-columns:1fr}}
+#bigmap{width:min(100%, calc((100vh - 250px) * 1.25));min-width:280px;height:auto;aspect-ratio:1.25;border-radius:12px;background:#15181D;border:1px solid var(--line);cursor:pointer;display:block}
+.card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{font-weight:700;font-size:20px;margin:0 0 4px}
+.card .meta{font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.16em}
+.card p{margin:0 0 10px;font-size:14px;line-height:1.5;color:#D5DAE1}
+.card .photo{border:1px dashed var(--line2);border-radius:10px;padding:12px;font-size:13px;color:var(--muted);margin:10px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line2)}
+.search input{width:100%;font:inherit;font-size:17px;padding:13px 16px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text)}
+.search input::placeholder{color:#7F8894}
+.results{list-style:none;margin:12px 0 0;padding:0;max-height:52vh;overflow:auto}
+.results li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px}
+.results li:hover,.results li.sel{background:rgba(255,177,59,.1)}
+.results .nm{font-size:15px;font-weight:600}
+.results .fl{font-size:12px;color:var(--muted)}
+.results .acts{display:flex;gap:6px;flex-shrink:0}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.setrow:last-child{border-bottom:0}
+.seg{display:flex;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--accent);color:#1A1208}
+input[type=range]{accent-color:var(--accent);width:160px}
+input[type=checkbox]{accent-color:var(--accent);width:20px;height:20px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:15px;align-items:center}
+.keys kbd{display:inline-block;min-width:30px;text-align:center;background:rgba(255,255,255,.08);border:1px solid var(--line2);border-radius:7px;padding:4px 8px;font-family:var(--sans);font-size:13px;font-weight:700;margin-right:3px}
+.pausebtns{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.pausebtns .btn{text-align:left}
+
+/* ---------- Мобильное управление ---------- */
+#mobile{position:fixed;inset:0;z-index:11;pointer-events:none}
+#joy{position:absolute;left:24px;bottom:24px;width:132px;height:132px;border-radius:50%;background:rgba(0,0,0,.28);border:1.5px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#lookArea{position:absolute;right:0;top:0;width:60%;height:100%;pointer-events:auto;touch-action:none}
+#actBtn{position:absolute;right:26px;bottom:34px;width:74px;height:74px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);color:#fff;font-weight:700;font-size:14px;pointer-events:auto}
+#actBtn:disabled{opacity:.35}
+body.touch #minimapWrap{left:auto;right:16px;bottom:auto;top:76px;width:132px;height:132px}
+body.touch #minimap{width:132px;height:132px}
+body.touch #toast{bottom:auto;top:140px}
+body.touch #crosshair{display:none}
+body.touch .ibtn kbd{display:none}
+@media (max-width:640px){
+  #where{max-width:calc(100vw - 32px);top:68px;padding:8px 12px}#where .rm{font-size:16px}
+  #topbar{left:16px;right:16px;max-width:none;justify-content:flex-start}
+  .ibtn{height:40px;padding:0 11px}.ibtn .lbl{display:none}
+  #routeBar{top:auto;bottom:178px}
+  #landing{align-items:flex-end;background:linear-gradient(0deg,rgba(8,10,14,.85) 0%,rgba(8,10,14,.4) 55%,rgba(8,10,14,0) 75%)}
+  #landing .hero{margin:0 18px 24px}
+  #landing .drag{display:none}
+  #landing .facts,#landing .note{display:none}
+  body.touch #minimapWrap{top:128px}
+  body.touch #toast{top:292px}
+}
+
+/* ---------- Каталог 3D-деталей ---------- */
+#catalogUI{position:fixed;inset:0;z-index:12;pointer-events:none}
+#catalogUI > *{pointer-events:auto}
+#catalogUI .catInfo{position:absolute;left:clamp(18px,5vw,72px);top:50%;transform:translateY(-50%);max-width:min(380px,34vw);background:rgba(14,16,20,.55);border:1px solid var(--line);border-radius:16px;padding:18px 20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#catalogUI .eyebrow{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;padding:5px 11px;border:1px solid rgba(255,177,59,.4);border-radius:999px;background:rgba(255,177,59,.08)}
+#catalogUI h2{font-family:var(--display);font-weight:900;font-size:clamp(28px,3.6vw,48px);line-height:1.02;margin:0 0 12px}
+#catalogUI #catMeta{color:#D5DAE1;font-size:14px;margin:0 0 14px}
+#catalogUI .catHint{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+#catalogUI .catClose{position:absolute;right:18px;top:18px}
+#catalogUI .catNav{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:16px;padding:8px}
+#catalogUI .cnav{width:48px;height:48px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:#fff;font-size:30px;line-height:1}
+#catalogUI .cnav:hover{background:rgba(255,177,59,.18);border-color:rgba(255,177,59,.5)}
+#catalogUI .catMid{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:min(300px,56vw)}
+#catalogUI #catNum{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--accent)}
+#catalogUI select{width:100%;background:#1C2027;color:#fff;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+@media (max-width:760px) and (orientation:portrait){#catalogUI .catInfo{top:72px;transform:none;max-width:none;right:18px}#catalogUI .catHint{display:none}}
+
+/* ---------- Просьба повернуть телефон ---------- */
+#rotateMsg{display:none;position:fixed;inset:0;z-index:60;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:28px;background:rgba(10,12,16,.96);color:#fff}
+#rotateMsg svg{width:84px;height:84px;fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;animation:rot 2.4s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rotateMsg b{font-size:20px}
+#rotateMsg span{color:var(--muted);font-size:14px;max-width:300px;line-height:1.45}
+@media (orientation:portrait){body.touch.playing:not(.portrait-ok) #rotateMsg,body.touch.in-catalog:not(.portrait-ok) #rotateMsg{display:flex}}
+
+/* ---------- Телефон горизонтально: компактный интерфейс ---------- */
+@media (orientation:landscape) and (max-height:540px){
+  #where{left:12px;top:10px;padding:6px 12px 7px;border-radius:11px;max-width:34vw}
+  #where .fl{font-size:10px}#where .rm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #topbar{right:12px;top:10px;gap:6px;max-width:none}
+  .ibtn{height:38px;padding:0 10px;border-radius:11px}.ibtn .lbl,.ibtn kbd{display:none}
+  #routeBar{top:auto;bottom:12px;padding:5px 5px 5px 12px;max-width:44vw}#routeBar .ri{font-size:12px}
+  #toast{bottom:auto!important;top:58px!important}
+  body.touch #minimapWrap{top:58px;right:12px;width:112px;height:112px}
+  body.touch #minimap{width:112px;height:112px}
+  #minimapWrap .mmfl{font-size:9px;bottom:6px}
+  #joy{left:max(18px,env(safe-area-inset-left));bottom:18px;width:118px;height:118px}
+  #joy i{width:50px;height:50px;margin:-25px 0 0 -25px}
+  #actBtn{right:max(18px,env(safe-area-inset-right));bottom:22px;width:66px;height:66px;font-size:13px}
+  #lookArea{width:62%}
+  #hint{top:auto;bottom:16px;font-size:13px;padding:6px 12px}
+  .overlay .panel{max-height:92vh;overflow:auto;padding:16px 18px}
+  .overlay .panel.wide{width:96vw}
+  .maplay{grid-template-columns:auto 1fr!important;gap:12px}
+  #bigmap{width:min(100%,calc((100vh - 120px) * 1.25));min-width:0}
+  #oMap .sub,#oMap h2{display:none}
+  #oMap .tabs{margin:0 40px 8px 0}
+  #minimapWrap .mmfl{white-space:nowrap}
+  #toast{max-width:46vw;font-size:13px;padding:7px 12px}
+  .pausebtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #landing{align-items:center;background:linear-gradient(90deg,rgba(8,10,14,.82) 0%,rgba(8,10,14,.4) 45%,rgba(8,10,14,0) 70%)}
+  #landing .hero{margin:0 0 0 max(22px,env(safe-area-inset-left));max-width:52vw}
+  #landing h1{font-size:clamp(34px,7vh,52px);margin-bottom:8px}
+  #landing .lead{font-size:14px}#landing .school{font-size:12px;margin-bottom:12px}
+  #landing .eyebrow{margin-bottom:8px;padding:4px 10px;font-size:10px}
+  #landing .facts,#landing .note,#landing .drag{display:none}
+  #landing .btn{padding:9px 14px;font-size:14px}
+  #catalogUI .catInfo{max-width:36vw}#catalogUI h2{font-size:26px}#catalogUI .catHint{display:none}
+  #catalogUI .catNav{bottom:10px;padding:5px}#catalogUI .cnav{width:40px;height:40px;font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Трёхмерная модель школы"></canvas>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="logo">SCHOOL<b>VERSE</b></div>
+  <div class="bar"><i id="loadBar"></i></div>
+  <div class="status" id="loadStatus">Подготовка…</div>
+</div>
+
+<section id="landing" hidden aria-label="Главная">
+  <div class="hero">
+    <div class="eyebrow">Виртуальная 3D-экскурсия</div>
+    <h1>SCHOOL<span>VERSE</span></h1>
+    <p class="lead">Пролетите по коридорам, поднимитесь на верхние этажи, загляните в кабинеты и найдите дорогу к нужному классу.</p>
+    <p class="school">МОАУ «Классическая гимназия № 2» г. Тынды</p>
+    <div class="btns">
+      <button class="btn primary" id="btnStart">Начать экскурсию</button>
+      <button class="btn" id="btnFly">Облёт школы</button>
+      <button class="btn" id="btnMapL">Карта школы</button>
+      <button class="btn" id="btnCatalog">Каталог 3D-деталей</button>
+      <button class="btn soft" id="btnHelpL">Как управлять</button>
+    </div>
+    <ul class="facts" id="facts"></ul>
+    <p class="note">Модель построена по планам эвакуации, видео-обходу и замерам шагами. Обстановка внутри кабинетов показана примерно.</p>
+  </div>
+  <div class="drag">Потяните мышью, чтобы облететь школу</div>
+</section>
+
+<div id="hud" hidden>
+  <div id="where"><div class="fl" id="whereFl">1 этаж</div><div class="rm" id="whereRm">Холл у входа</div></div>
+  <div id="topbar">
+    <button class="ibtn" id="bSearch" aria-label="Поиск кабинета"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="lbl">Поиск</span></button>
+    <button class="ibtn" id="bMap" aria-label="Карта"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lbl">Карта</span><kbd>M</kbd></button>
+    <button class="ibtn" id="flyBtn" aria-label="Облёт школы"><svg viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 3 3 7z"/><path d="M10 13.5L21 3"/></svg><span class="lbl">Облёт</span><kbd>P</kbd></button>
+    <button class="ibtn" id="bInfo" aria-label="О помещении"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span class="lbl">Инфо</span><kbd>I</kbd></button>
+    <button class="ibtn" id="bFull" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><kbd>F</kbd></button>
+    <button class="ibtn" id="bMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="lbl">Меню</span><kbd>Esc</kbd></button>
+  </div>
+  <div id="minimapWrap"><canvas id="minimap" width="400" height="400" aria-label="Мини-карта, нажмите, чтобы открыть карту"></canvas><div class="mmfl" id="mmFl">1 этаж</div></div>
+  <div id="crosshair"></div>
+  <div id="hint" hidden></div>
+  <div id="routeBar" hidden><div class="ri" id="routeText"></div><button id="routeCancel">Сбросить</button></div>
+  <div id="lookHint" hidden>Нажмите на экран, чтобы осматриваться мышью</div>
+  <div id="toast"></div>
+</div>
+
+<div id="mobile" hidden>
+  <div id="lookArea"></div>
+  <div id="joy"><i></i></div>
+  <button id="actBtn">Дверь</button>
+</div>
+
+<section id="catalogUI" hidden aria-label="Каталог 3D-деталей">
+  <div class="catInfo">
+    <div class="eyebrow">Каталог 3D-деталей</div>
+    <h2 id="catTitle">Парта</h2>
+    <p id="catMeta"></p>
+    <p class="catHint">Каждая деталь собрана отдельно как 3D-модель, а потом расставлена по школе. Тяните, чтобы повернуть, колесо или два пальца приближают.</p>
+  </div>
+  <button class="btn catClose" id="catClose">Закрыть</button>
+  <div class="catNav">
+    <button class="cnav" id="catPrev" aria-label="Предыдущая деталь">‹</button>
+    <div class="catMid"><span id="catNum">1 / 1</span><select id="catSelect" aria-label="Выбор детали"></select></div>
+    <button class="cnav" id="catNext" aria-label="Следующая деталь">›</button>
+  </div>
+</section>
+
+<div id="rotateMsg" role="alert">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M14 50 a22 22 0 0 0 36 0"/><path d="M46 46l4 4-5 3"/></svg>
+  <b>Поверните телефон горизонтально</b>
+  <span>Экскурсия рассчитана на горизонтальный экран: так видно больше и удобнее управлять.</span>
+  <button class="btn soft" id="rotateOk">Продолжить вертикально</button>
+</div>
+
+<div class="overlay" id="oMap" hidden><div class="panel wide" role="dialog" aria-label="Карта школы">
+  <button class="close" data-close aria-label="Закрыть">×</button>
+  <h2>Карта школы</h2><p class="sub">Нажмите на помещение, чтобы узнать о нём, проложить маршрут или перейти туда.</p>
+  <div class="tabs" id="mapTabs"></div>
+  <div class="maplay">
+    <div><canvas id="bigmap" width="1400" height="1120"></canvas>
+      <div class="legend"><span><i style="background:#3B4350"></i>кабинеты</span><span><i style="background:#2B3038"></i>коридоры и холлы</span><span><i style="background:#4A3B2C"></i>залы</span><span><i style="background:#23272D"></i>служебные</span><span><i style="background:#45403A"></i>лестницы</span><span><i style="background:#FFB13B"></i>вы здесь</span></div>
+    </div>
+    <div class="card" id="mapCard"><h3>Выберите помещение</h3><p>На карте показан один этаж. Переключайте этажи кнопками выше.</p></div>
+  </div>
+</div></div>
+
+<div class="overlay" id="oSearch" hidden><div class="panel search" role="dialog" aria-label="Поиск">
+  <button class="close" data-close aria-label="Закрыть">×</button>
+  <h2>Найти кабинет</h2><p class="sub">Начните вводить название: «химия», «спортзал», «библиотека».</p>
+  <input id="searchInput" type="search" placeholder="Название помещения" autocomplete="off" aria-label="Название помещения">
+  <ul class="results" id="searchResults"></ul>
+</div></div>
+
+<div class="overlay" id="oInfo" hidden><div class="panel" role="dialog" aria-label="О помещении">
+  <button class="close" data-close aria-label="Закрыть">×</button>
+  <div id="infoBody"></div>
+</div></div>
+
+<div class="overlay" id="oSettings" hidden><div class="panel" role="dialog" aria-label="Настройки">
+  <button class="close" data-close aria-label="Закрыть">×</button>
+  <h2>Настройки</h2><p class="sub">Сохраняются в этом браузере.</p>
+  <div class="setrow"><span>Качество графики</span><div class="seg" id="segQuality"><button data-q="low">Низкое</button><button data-q="medium">Среднее</button><button data-q="high">Высокое</button></div></div>
+  <div class="setrow"><span>Чувствительность мыши</span><input type="range" id="rSens" min="0.3" max="2.5" step="0.1"></div>
+  <div class="setrow"><span>Громкость</span><input type="range" id="rVol" min="0" max="1" step="0.05"></div>
+  <div class="setrow"><span>Мини-карта</span><input type="checkbox" id="cMini"></div>
+  <div class="setrow"><span>Показывать FPS</span><input type="checkbox" id="cFps"></div>
+</div></div>
+
+<div class="overlay" id="oHelp" hidden><div class="panel" role="dialog" aria-label="Управление">
+  <button class="close" data-close aria-label="Закрыть">×</button>
+  <h2>Как управлять</h2><p class="sub">Клавиши работают в любой раскладке.</p>
+  <div class="keys">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки</span><span>лететь вперёд, назад и вбок</span>
+    <span><kbd>Shift</kbd></span><span>лететь быстрее</span>
+    <span><kbd>P</kbd></span><span>облёт школы: камера летит сама</span>
+    <span>мышь</span><span>осматриваться (нажмите на экран, чтобы захватить курсор)</span>
+    <span><kbd>E</kbd> или клик</span><span>открыть или закрыть дверь</span>
+    <span><kbd>M</kbd></span><span>карта школы</span>
+    <span><kbd>I</kbd></span><span>о помещении, где вы стоите</span>
+    <span><kbd>/</kbd></span><span>поиск кабинета</span>
+    <span><kbd>F</kbd></span><span>полный экран</span>
+    <span><kbd>H</kbd></span><span>скрыть или показать интерфейс</span>
+    <span><kbd>Esc</kbd></span><span>пауза и меню</span>
+  </div>
+  <p class="sub" style="margin-top:16px">На телефоне: левый круг — полёт, движение пальцем справа — поворот головы, кнопка «Дверь» открывает двери. На другой этаж ведут лестницы: летите вдоль ступеней.</p>
+</div></div>
+
+<div class="overlay" id="oPause" hidden><div class="panel" role="dialog" aria-label="Пауза">
+  <h2>Пауза</h2><p class="sub" id="pauseWhere"></p>
+  <div class="pausebtns">
+    <button class="btn primary" id="pResume">Продолжить экскурсию</button>
+    <button class="btn" id="pMap">Карта школы</button>
+    <button class="btn" id="pSearch">Найти кабинет</button>
+    <button class="btn" id="pStart">Вернуться ко входу</button>
+    <button class="btn" id="pCatalog">Каталог 3D-деталей</button>
+    <button class="btn" id="pSettings">Настройки</button>
+    <button class="btn" id="pHelp">Управление</button>
+    <button class="btn soft" id="pHome">На главную</button>
+  </div>
+</div></div>
+
+<div id="fps" hidden style="position:fixed;right:16px;bottom:16px;z-index:40;background:#fff;border-radius:10px;padding:4px 10px;font-size:12px;box-shadow:var(--shadow)"></div>
+<script src="app.js"></script>
+</body>
+</html>
